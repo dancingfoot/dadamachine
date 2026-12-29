@@ -1,0 +1,51 @@
+<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DaDaMachine — protótipo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8e2d4;color:#111;font-family:Georgia,serif}
+header{background:#111;color:#f2ecdc;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:28px;letter-spacing:1px}header span{color:#c8102e;font-size:28px}
+main{max-width:900px;margin:auto;padding:18px}
+#poem{background:#f4efe2;background-image:repeating-linear-gradient(0deg,transparent,transparent 27px,rgba(0,0,0,.05) 28px);border:3px solid #111;padding:26px;min-height:46vh;box-shadow:8px 8px 0 #c8102e}
+.line{margin:0 0 14px;line-height:1.25}
+.w{display:inline-block;padding:1px 5px;margin:2px;background:#fffdf4;border:1px solid rgba(0,0,0,.25);transform:rotate(var(--r))}
+.red{color:#c8102e}.inv{background:#111;color:#f4efe2}
+form{display:flex;gap:8px;margin-top:18px}input{flex:1;font-size:18px;padding:13px;border:3px solid #111;background:#fffdf4}
+button{font-size:16px;padding:12px 16px;border:3px solid #111;background:#c8102e;color:#fff;cursor:pointer;font-weight:bold}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.row button{background:#f4efe2;color:#111}
+small{display:block;margin-top:12px;color:#444}
+@media print{header,form,.row,small{display:none}#poem{box-shadow:none;border:none}}
+</style></head><body>
+<header><b>DaDa<span>*</span>Machine</b><div>poema colectivo</div></header>
+<main>
+<div id="poem"></div>
+<form id="f"><input id="in" placeholder="Escreve a tua frase…" autocomplete="off" maxlength="140"><button>Colar</button></form>
+<div class="row"><button id="save">Guardar imagem</button><button onclick="print()">Imprimir</button><button id="shake">Baralhar outra vez</button></div>
+<small>Protótipo: lê o poema, continua com a tua frase. O acaso pode trocar metade da frase, ou uma palavra, com outra frase.</small>
+</main>
+<script>
+const fonts=["Georgia","'Courier New'","Impact","'Times New Roman'","Verdana","'Trebuchet MS'","'Comic Sans MS'","Arial Black"];
+let lines=JSON.parse(localStorage.getItem("dada")||"null")||[
+"o jornal acordou sem relógio","a tesoura cortou a manhã em palavras","ninguém sabe quem escreveu o vento"];
+const poem=document.getElementById("poem");
+function render(){poem.innerHTML=lines.map(l=>'<p class="line">'+l.split(/\s+/).map(w=>{
+ const f=fonts[Math.floor(Math.random()*fonts.length)],s=18+Math.floor(Math.random()*22),r=(Math.random()*4-2).toFixed(1);
+ const c=Math.random()<.18?" red":Math.random()<.08?" inv":"";
+ return `<span class="w${c}" style="font-family:${f};font-size:${s}px;--r:${r}deg">${w.replace(/</g,"&lt;")}</span>`}).join(" ")+"</p>").join("");
+ localStorage.setItem("dada",JSON.stringify(lines));}
+function mutate(phrase){
+ if(lines.length&&Math.random()<.75){const other=lines[Math.floor(Math.random()*lines.length)].split(/\s+/);let a=phrase.split(/\s+/);
+  if(Math.random()<.5&&a.length>2){const cut=Math.floor(a.length/2);a=a.slice(0,cut).concat(other.slice(Math.floor(other.length/2)));}
+  else{a[Math.floor(Math.random()*a.length)]=other[Math.floor(Math.random()*other.length)];}
+  return a.join(" ");}return phrase;}
+document.getElementById("f").onsubmit=e=>{e.preventDefault();const v=document.getElementById("in").value.trim();if(!v)return;
+ lines.push(mutate(v));document.getElementById("in").value="";render();};
+document.getElementById("shake").onclick=()=>{lines=lines.map(mutate);render();};
+document.getElementById("save").onclick=()=>{const c=document.createElement("canvas");c.width=1200;c.height=1500;const x=c.getContext("2d");
+ x.fillStyle="#f4efe2";x.fillRect(0,0,1200,1500);x.fillStyle="#111";x.font="bold 64px Georgia";x.fillText("DaDa*Machine",70,110);
+ x.fillStyle="#c8102e";x.fillRect(70,135,1060,8);let y=230;
+ lines.slice(-12).forEach(l=>{let px=70;l.split(/\s+/).forEach(w=>{const s=34+Math.random()*30;x.font=`${Math.random()<.3?"bold ":""}${s}px ${fonts[Math.floor(Math.random()*fonts.length)]}`;
+  const wd=x.measureText(w).width+22;if(px+wd>1130){px=70;y+=78;}x.fillStyle="#fffdf4";x.fillRect(px,y-s,wd,s+16);
+  x.fillStyle=Math.random()<.2?"#c8102e":"#111";x.fillText(w,px+10,y);px+=wd+8;});y+=95;});
+ const a=document.createElement("a");a.download="dadamachine.png";a.href=c.toDataURL("image/png");a.click();};
+render();
+</script></body></html>
