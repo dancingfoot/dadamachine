@@ -71,6 +71,26 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 30px;color:#433d2e;font-sty
 #project .line{cursor:default}
 #project .w{font-size:calc(var(--s) * 1.55)}
 #projectClose{position:fixed;top:14px;right:14px;z-index:61}
+
+#secondBtn{background:var(--red);color:#fff;font-size:18px;padding:13px 20px}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.thumb{border:3px solid var(--ink);background:var(--cream);padding:6px;cursor:pointer;text-align:left;box-shadow:none}
+.thumb:hover{transform:none;box-shadow:4px 4px 0 var(--red)}
+.thumb.sel{outline:4px solid var(--red)}
+.thumb canvas{width:100%;height:auto;display:block;border:1px solid rgba(20,18,16,.3)}
+.thumb b{display:block;font-size:14px;margin-top:6px}
+.thumb span{font-size:12px;color:#5a5342;font-family:'Courier New',monospace}
+#printPreview{margin-top:14px;border-top:3px dashed var(--ink);padding-top:14px}
+#printPreview canvas{width:100%;height:auto;display:block;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--red)}
+body.screen2{background:var(--paper)}
+body.screen2 header,body.screen2 .side,body.screen2 footer{display:none!important}
+body.screen2 main{max-width:none;padding:0}
+body.screen2 .layout{display:block}
+body.screen2 .wall{border:none;box-shadow:none;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:6vh 7vw}
+body.screen2 .wall h2,body.screen2 .wall .sub,body.screen2 .no,body.screen2 .sig{display:none!important}
+body.screen2 .line{cursor:default;margin-bottom:22px}
+body.screen2 .w{font-size:calc(var(--s) * 1.7)!important}
+#project .no,#project .sig{display:none!important}
 @media print{header,.side,footer,#projectClose{display:none!important}.layout{grid-template-columns:1fr}.wall{box-shadow:none;border:none}}
 </style>
 </head>
@@ -78,6 +98,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 30px;color:#433d2e;font-sty
 <header>
   <div class="logo">DaDa<span class="star">*</span>Machine</div>
   <div class="tag">poema colectivo &middot; Dancingfoot</div>
+  <button id="secondBtn" type="button">Abrir segundo ecr&atilde;</button>
 </header>
 
 <main>
@@ -111,13 +132,15 @@ footer{max-width:1180px;margin:0 auto;padding:0 18px 30px;color:#433d2e;font-sty
         <button id="saveA4" type="button">A4 para imprimir</button>
         <button id="keepPiece" type="button">Guardar pe&ccedil;a</button>
         <button id="projectBtn" type="button">Modo projecto</button>
+        <button id="secondBtn2" type="button" style="background:var(--red);color:#fff">Segundo ecr&atilde;</button>
       </div>
       <small class="note">A imagem quadrada serve para partilhar; o A4 sai a 300&nbsp;dpi, pronto a imprimir como pe&ccedil;a para levar ou comprar.</small>
     </section>
 
-    <section class="panel" aria-label="Peças guardadas">
-      <h2>Pe&ccedil;as guardadas</h2>
+    <section class="panel" aria-label="Impressões e peças guardadas">
+      <h2>Impress&otilde;es <span class="star">*</span> pe&ccedil;as</h2>
       <div id="pieces"></div>
+      <div id="printPreview"></div>
     </section>
 
     <section class="panel" aria-label="Ferramentas de quem guarda a máquina">
@@ -189,7 +212,9 @@ var SEED=[
 ];
 var KEY="dadamachine.v2";
 var state=load();
-var cutting=false, detailId=null, pieceId=null;
+var cutting=false, detailId=null, pieceId=null, selectedPieceId=null;
+var SCREEN2=/[?&]screen=2\b/.test(location.search);
+if(SCREEN2)document.body.classList.add("screen2");
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function seedLines(){return SEED.map(function(t){return{id:uid(),text:t,original:t,signature:"Tristan Tzara, 1920"};});}
@@ -230,16 +255,43 @@ function render(){
 }
 function renderPieces(){
   var box=document.getElementById("pieces");
-  if(!state.pieces.length){box.innerHTML='<p class="empty">Ainda nenhuma. Guarda o poema como peça quando ele estiver bonito.</p>';return;}
-  box.innerHTML=state.pieces.map(function(p,i){
-    return '<div class="piece"><b>Peça nº'+(i+1)+' — '+p.lines.length+' linhas</b><span>'+esc(p.date)+'</span>'+
-    '<div class="btnrow"><button type="button" data-open="'+p.id+'">Abrir</button>'+
-    '<button type="button" data-del="'+p.id+'">Apagar</button></div></div>';
-  }).join("");
-  box.querySelectorAll("[data-open]").forEach(function(b){b.onclick=function(){openPiece(b.getAttribute("data-open"));};});
-  box.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){
-    if(confirm("Apagar esta peça guardada?")){state.pieces=state.pieces.filter(function(p){return p.id!==b.getAttribute("data-del");});render();}
-  };});
+  var prev=document.getElementById("printPreview");
+  if(!state.pieces.length){
+    box.innerHTML='<p class="empty">Ainda nenhuma peça. Prime \u201cGuardar peça\u201d e ela aparece aqui como impressão, com pré-visualização.</p>';
+    prev.innerHTML="";return;
+  }
+  if(!state.pieces.some(function(p){return p.id===selectedPieceId;}))
+    selectedPieceId=state.pieces[state.pieces.length-1].id;
+  box.innerHTML='<div class="thumbs">'+state.pieces.map(function(p,i){
+    return '<button type="button" class="thumb'+(p.id===selectedPieceId?" sel":"")+'" data-sel="'+p.id+'">'+
+    '<canvas width="360" height="510" data-thumb="'+p.id+'"></canvas>'+
+    '<b>Peça nº'+(i+1)+' — '+p.lines.length+' linhas</b><span>'+esc(p.date)+'</span></button>';
+  }).join("")+'</div>';
+  box.querySelectorAll("canvas[data-thumb]").forEach(function(c){
+    var pc=state.pieces.filter(function(x){return x.id===c.getAttribute("data-thumb");})[0];
+    if(pc)drawPoem(c.getContext("2d"),360,510,0.28,pc.lines);
+  });
+  box.querySelectorAll("[data-sel]").forEach(function(b){
+    b.onclick=function(){selectedPieceId=b.getAttribute("data-sel");renderPieces();};
+  });
+  var sel=state.pieces.filter(function(p){return p.id===selectedPieceId;})[0];
+  var idx=state.pieces.indexOf(sel);
+  prev.innerHTML='<h2>Pré-visualização — peça nº'+(idx+1)+'</h2>'+
+    '<canvas id="prevCanvas" width="620" height="877"></canvas>'+
+    '<div class="btnrow">'+
+    '<button type="button" id="printPiece" style="background:var(--red);color:#fff">Enviar para imprimir (A4)</button>'+
+    '<button type="button" id="squarePiece">Imagem quadrada</button>'+
+    '<button type="button" id="openPieceBtn">Abrir peça</button>'+
+    '<button type="button" id="delPieceBtn">Apagar</button></div>'+
+    '<small class="note">Escolhe uma impressão em cima, vê a pré-visualização aqui em baixo, e envia para imprimir.</small>';
+  drawPoem(document.getElementById("prevCanvas").getContext("2d"),620,877,0.48,sel.lines);
+  document.getElementById("printPiece").onclick=function(){download(2480,3508,1.9,"dadamachine-peca"+(idx+1)+"-A4-300dpi.png",sel.lines);};
+  document.getElementById("squarePiece").onclick=function(){download(1600,1600,1.25,"dadamachine-peca"+(idx+1)+"-quadrado.png",sel.lines);};
+  document.getElementById("openPieceBtn").onclick=function(){openPiece(sel.id);};
+  document.getElementById("delPieceBtn").onclick=function(){
+    if(confirm("Apagar esta peça guardada?")){
+      state.pieces=state.pieces.filter(function(x){return x.id!==sel.id;});selectedPieceId=null;render();
+    }};
 }
 function msg(t){document.getElementById("msg").textContent=t;}
 
@@ -340,7 +392,7 @@ document.getElementById("keepPiece").onclick=function(){
   var d=new Date();
   state.pieces.push({id:uid(),date:d.toLocaleDateString("pt-PT")+" "+d.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}),
     lines:JSON.parse(JSON.stringify(state.lines))});
-  render();msg("Peça guardada. Está na lista de peças, podes abri-la outra vez.");
+  selectedPieceId=state.pieces[state.pieces.length-1].id;render();msg("Peça guardada. Está na lista de peças, podes abri-la outra vez.");
 };
 function openPiece(id){
   var p=state.pieces.filter(function(x){return x.id===id;})[0];if(!p)return;pieceId=id;
@@ -375,7 +427,8 @@ document.addEventListener("keydown",function(e){
 window.addEventListener("storage",function(e){if(e.key===KEY){state=load();render();}});
 
 /* Canvas export: square picture and A4 300dpi */
-function drawPoem(ctx,W,H,scale){
+function drawPoem(ctx,W,H,scale,lines){
+  lines=lines||state.lines;
   ctx.fillStyle="#f3edda";ctx.fillRect(0,0,W,H);
   ctx.strokeStyle="#141210";ctx.lineWidth=6*scale;ctx.strokeRect(24*scale,24*scale,W-48*scale,H-48*scale);
   ctx.fillStyle="#141210";ctx.font="bold "+(64*scale)+"px Georgia,serif";
@@ -384,8 +437,8 @@ function drawPoem(ctx,W,H,scale){
   ctx.fillStyle="#141210";ctx.font="italic "+(28*scale)+"px Georgia,serif";
   ctx.fillText("poema colectivo · Dancingfoot",64*scale,190*scale);
   var y=270*scale,maxY=H-90*scale;
-  for(var li=0;li<state.lines.length&&y<maxY;li++){
-    var line=state.lines[li],x=64*scale;
+  for(var li=0;li<lines.length&&y<maxY;li++){
+    var line=lines[li],x=64*scale;
     var words=line.text.split(/\s+/).filter(Boolean);
     for(var wi=0;wi<words.length;wi++){
       var w=words[wi],h=hash(line.id+":"+wi+":"+w);
@@ -414,15 +467,24 @@ function drawPoem(ctx,W,H,scale){
   ctx.fillStyle="#5a5342";ctx.font="italic "+(24*scale)+"px Georgia,serif";
   ctx.fillText("nonsense e acaso, como o Dada queria",64*scale,H-52*scale);
 }
-function download(W,H,scale,name){
+function download(W,H,scale,name,lines){
   var c=document.createElement("canvas");c.width=W;c.height=H;
-  drawPoem(c.getContext("2d"),W,H,scale);
+  drawPoem(c.getContext("2d"),W,H,scale,lines);
   var a=document.createElement("a");a.download=name;a.href=c.toDataURL("image/png");a.click();
   msg("Imagem guardada: "+name);
 }
 document.getElementById("saveSquare").onclick=function(){download(1600,1600,1.25,"dadamachine-quadrado.png");};
 document.getElementById("saveA4").onclick=function(){download(2480,3508,1.9,"dadamachine-A4-300dpi.png");};
 
+function openSecond(){
+  var url=location.pathname+"?screen=2";
+  var w=window.open(url,"dadamachine-segundo-ecra","popup,width=1280,height=800");
+  if(!w)location.href=url;
+  else msg("Segundo ecrã aberto: só o poema, limpo, sem números nem cabine. Arrasta essa janela para o projector/monitor.");
+}
+var sb=document.getElementById("secondBtn");if(sb)sb.onclick=openSecond;
+var sb2=document.getElementById("secondBtn2");if(sb2)sb2.onclick=openSecond;
+if(SCREEN2){setInterval(function(){var fresh=load();if(JSON.stringify(fresh.lines)!==JSON.stringify(state.lines)){state=fresh;render();}},1000);}
 render();
 </script>
 </body>

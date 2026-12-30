@@ -34,10 +34,13 @@ and the settings are kept in the browser (`localStorage`).
   reciprocally with a line already in the poem
 - Tap any line to see what its author actually wrote, and the signature
 - Save as a square picture PNG, or a print-ready A4 PNG at 300 dpi
-- Pieces: keep snapshots of the poem, re-open them, put them back
-  on the wall
-- Project mode: big display view for a second screen/projection,
-  updating as people write (also across browser tabs)
+- Prints area: every kept piece as a thumbnail, with a preview below
+  to choose and send to print (A4) or save square; pieces can be
+  re-opened and put back on the wall
+- Second screen button (prominent, opens a new window, `?screen=2`):
+  only the poem/output — no line numbers, nothing to write on,
+  clean centre — for a projector/second monitor, updating live
+- Project mode: big display view in the same window
 - Keeper tools: shake the bag (several swaps at once), restore
   originals, cut a line, fresh sheet
 
