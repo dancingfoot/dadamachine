@@ -27,22 +27,27 @@ and the settings are kept in the browser (`localStorage`).
 ## What it does
 
 - Newsprint wall of torn cut-out scraps in meshed newspaper fonts,
-  black and red, seeded with Tzara's 1920 recipe on first run
+  black and red, seeded with Tzara's 1920 recipe as a clearly labelled
+  **test poem** on first run; a few letters here and there are cut
+  from bigger headlines and appear larger
+- **Start a new poem** button: clears the wall to an empty poem
+  (offers to keep the current one as a piece first)
 - Booth: write a phrase, optional signature, chance slider
   (probability of the swap, default 55%)
 - Probability swap: half the phrase or a single word, swapped
   reciprocally with a line already in the poem
 - Tap any line to see what its author actually wrote, and the signature
 - Save as a square picture PNG, or a print-ready A4 PNG at 300 dpi
-- Prints area: every kept piece as a thumbnail, with a preview below
-  to choose and send to print (A4) or save square; pieces can be
+- Prints area: every kept piece as a thumbnail, and **all pieces
+  appear in the print preview** below, each with its own
+  send-to-print (A4) / square / open / delete buttons; pieces can be
   re-opened and put back on the wall
 - Second screen button (prominent, opens a new window, `?screen=2`):
   only the poem/output — no line numbers, nothing to write on,
   clean centre — for a projector/second monitor, updating live
 - Project mode: big display view in the same window
 - Keeper tools: shake the bag (several swaps at once), restore
-  originals, cut a line, fresh sheet
+  originals, cut a line, reload the Tzara test poem
 
 ## History
 

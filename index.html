@@ -34,6 +34,16 @@ main{max-width:1180px;margin:0 auto;padding:18px}
 .w.red{color:var(--red)}
 .w.inv{background:var(--ink);color:var(--paper)}
 .w.grey{background:#ddd6c2}
+.bigletter{font-size:1.85em;line-height:.8;font-weight:bold}
+.testbanner{display:none;background:var(--red);color:#fff;font-family:'Courier New',monospace;font-weight:bold;
+ padding:8px 12px;margin:0 0 16px;letter-spacing:1px;text-transform:uppercase;font-size:14px;transform:rotate(-.6deg)}
+.testbanner.on{display:block}
+body.screen2 .testbanner,#project .testbanner{display:none!important}
+#newPoemBtn{background:var(--ink);color:var(--paper);width:100%;margin-top:10px;font-size:18px}
+.previewGrid{display:grid;grid-template-columns:1fr;gap:18px}
+.previewItem{border:2px solid var(--ink);background:var(--cream);padding:10px}
+.previewItem h3{margin:0 0 8px;font-size:15px}
+.previewItem canvas{width:100%;height:auto;display:block;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--red)}
 .sig{font-family:'Courier New',monospace;font-size:13px;color:#5a5342;margin-left:8px}
 .panel{background:var(--paper);border:3px solid var(--ink);padding:18px;box-shadow:7px 7px 0 rgba(20,18,16,.85);margin-bottom:20px}
 .panel h2{margin:0 0 12px;font-size:15px;letter-spacing:3px;text-transform:uppercase}
@@ -106,6 +116,7 @@ body.screen2 .w{font-size:calc(var(--s) * 1.7)!important}
   <section class="wall" aria-label="Parede do poema">
     <h2>O poema</h2>
     <p class="sub">L&ecirc; o que j&aacute; l&aacute; est&aacute;, continua com a tua frase. Toca numa linha para ver o que o autor escreveu mesmo.</p>
+    <p class="testbanner" id="testBanner">Poema de teste &mdash; receita de Tristan Tzara, 1920. Prime &ldquo;Come&ccedil;ar poema novo&rdquo; para come&ccedil;ar o poema a s&eacute;rio.</p>
     <div id="poem"></div>
   </section>
 
@@ -121,6 +132,7 @@ body.screen2 .w{font-size:calc(var(--s) * 1.7)!important}
         <input type="range" id="chance" min="0" max="100" step="5" value="55">
         <button class="primary" type="submit">Colar no poema</button>
       </form>
+      <button id="newPoemBtn" type="button">Come&ccedil;ar poema novo</button>
       <div id="msg" role="status"></div>
       <small class="note">Com a probabilidade escolhida, a m&aacute;quina troca metade da tua frase, ou uma s&oacute; palavra, com uma linha que j&aacute; est&aacute; no poema &mdash; e a outra linha tamb&eacute;m muda. Nonsense e acaso, como o Dada queria.</small>
     </section>
@@ -149,7 +161,7 @@ body.screen2 .w{font-size:calc(var(--s) * 1.7)!important}
         <button id="shake" type="button">Abana o saco</button>
         <button id="restore" type="button">Repor originais</button>
         <button id="cutMode" type="button">Cortar uma linha</button>
-        <button id="fresh" class="danger" type="button">Folha nova</button>
+        <button id="fresh" class="danger" type="button">Poema de teste (Tzara)</button>
       </div>
       <small class="note" id="keeperNote">Abana o saco faz v&aacute;rias trocas de uma vez. Cortar uma linha: prime o bot&atilde;o e depois toca na linha a cortar.</small>
     </section>
@@ -217,30 +229,46 @@ var SCREEN2=/[?&]screen=2\b/.test(location.search);
 if(SCREEN2)document.body.classList.add("screen2");
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
-function seedLines(){return SEED.map(function(t){return{id:uid(),text:t,original:t,signature:"Tristan Tzara, 1920"};});}
+function seedLines(){return SEED.map(function(t){return{id:uid(),text:t,original:t,signature:"teste — Tristan Tzara, 1920"};});}
 function load(){
   try{
     var raw=localStorage.getItem(KEY);
-    if(raw){var s=JSON.parse(raw);if(s&&s.lines&&s.lines.length)return s;}
+    if(raw){var s=JSON.parse(raw);if(s&&s.lines){
+      if(typeof s.isTest!=="boolean")
+        s.isTest=s.lines.length>0&&s.lines.every(function(l){return /Tzara/.test(l.signature||"");});
+      if(!s.pieces)s.pieces=[];
+      return s;}}
     var old=JSON.parse(localStorage.getItem("dada")||"null");
     if(old&&old.length){
       return{lines:old.map(function(t){return{id:uid(),text:t,original:t,signature:""};}),pieces:[],chance:55};
     }
   }catch(e){}
-  return{lines:seedLines(),pieces:[],chance:55};
+  return{lines:seedLines(),pieces:[],chance:55,isTest:true};
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function hash(s){var h=0;for(var i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))>>>0;}return h;}
 function pick(arr,seed){return arr[seed%arr.length];}
+function mixHash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+ h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return h>>>0;}
+function isBigLetter(lineId,wi,w,ci){return w.length>=3&&mixHash(lineId+":"+wi+":"+w+":"+ci)%100<9;}
 
+/* A few letters cut from bigger headlines: deterministic per word, ~1 word in 6
+   gets one or two letters noticeably larger. */
+function bigLetters(w,lineId,wi){
+  var chars=Array.from(w);
+  if(chars.length<3)return esc(w);
+  return chars.map(function(ch,ci){
+    return isBigLetter(lineId,wi,w,ci)?'<span class="bigletter">'+esc(ch)+'</span>':esc(ch);
+  }).join("");
+}
 function lineHTML(line,idx,big){
   var words=line.text.split(/\s+/).filter(Boolean).map(function(w,wi){
     var h=hash(line.id+":"+wi+":"+w);
     var size=18+(h%22);
     var rot=((h%41)/10-2).toFixed(1);
     var cls=h%100<18?" red":(h%100<26?" inv":(h%100<34?" grey":""));
-    return '<span class="w'+cls+'" style="font-family:'+pick(FONTS,h)+';--s:'+size+'px;font-size:'+size+'px;--r:'+rot+'deg">'+esc(w)+'</span>';
+    return '<span class="w'+cls+'" style="font-family:'+pick(FONTS,h)+';--s:'+size+'px;font-size:'+size+'px;--r:'+rot+'deg">'+bigLetters(w,line.id,wi)+'</span>';
   }).join(" ");
   var sig=line.signature?' <span class="sig">— '+esc(line.signature)+'</span>':"";
   return '<p class="line" data-id="'+line.id+'" tabindex="0" role="button" aria-label="Linha '+(idx+1)+'"><span class="no">nº'+(idx+1)+'</span>'+words+sig+'</p>';
@@ -249,6 +277,8 @@ function render(){
   var html=state.lines.map(function(l,i){return lineHTML(l,i,false);}).join("");
   document.getElementById("poem").innerHTML=html||'<p class="empty">A parede está vazia. Escreve a primeira frase.</p>';
   document.getElementById("poemBig").innerHTML=state.lines.map(function(l,i){return lineHTML(l,i,true);}).join("");
+  var tb=document.getElementById("testBanner");
+  if(tb)tb.classList.toggle("on",!!state.isTest);
   document.getElementById("chance").value=state.chance;
   document.getElementById("chanceVal").textContent=state.chance+"%";
   renderPieces();save();
@@ -274,24 +304,41 @@ function renderPieces(){
   box.querySelectorAll("[data-sel]").forEach(function(b){
     b.onclick=function(){selectedPieceId=b.getAttribute("data-sel");renderPieces();};
   });
-  var sel=state.pieces.filter(function(p){return p.id===selectedPieceId;})[0];
-  var idx=state.pieces.indexOf(sel);
-  prev.innerHTML='<h2>Pré-visualização — peça nº'+(idx+1)+'</h2>'+
-    '<canvas id="prevCanvas" width="620" height="877"></canvas>'+
-    '<div class="btnrow">'+
-    '<button type="button" id="printPiece" style="background:var(--red);color:#fff">Enviar para imprimir (A4)</button>'+
-    '<button type="button" id="squarePiece">Imagem quadrada</button>'+
-    '<button type="button" id="openPieceBtn">Abrir peça</button>'+
-    '<button type="button" id="delPieceBtn">Apagar</button></div>'+
-    '<small class="note">Escolhe uma impressão em cima, vê a pré-visualização aqui em baixo, e envia para imprimir.</small>';
-  drawPoem(document.getElementById("prevCanvas").getContext("2d"),620,877,0.48,sel.lines);
-  document.getElementById("printPiece").onclick=function(){download(2480,3508,1.9,"dadamachine-peca"+(idx+1)+"-A4-300dpi.png",sel.lines);};
-  document.getElementById("squarePiece").onclick=function(){download(1600,1600,1.25,"dadamachine-peca"+(idx+1)+"-quadrado.png",sel.lines);};
-  document.getElementById("openPieceBtn").onclick=function(){openPiece(sel.id);};
-  document.getElementById("delPieceBtn").onclick=function(){
+  /* Print preview shows ALL pieces from the Pieces menu, each ready to print. */
+  prev.innerHTML='<h2>Pré-visualização para imprimir — todas as peças ('+state.pieces.length+')</h2>'+
+    '<div class="previewGrid">'+state.pieces.map(function(pc,i){
+      return '<div class="previewItem" id="preview-'+pc.id+'">'+
+      '<h3>Peça nº'+(i+1)+' — '+pc.lines.length+' linhas · '+esc(pc.date)+'</h3>'+
+      '<canvas width="620" height="877" data-preview="'+pc.id+'"></canvas>'+
+      '<div class="btnrow">'+
+      '<button type="button" data-print="'+pc.id+'" style="background:var(--red);color:#fff">Enviar para imprimir (A4)</button>'+
+      '<button type="button" data-square="'+pc.id+'">Imagem quadrada</button>'+
+      '<button type="button" data-open="'+pc.id+'">Abrir peça</button>'+
+      '<button type="button" data-del="'+pc.id+'">Apagar</button></div></div>';
+    }).join("")+'</div>'+
+    '<small class="note">Todas as peças do menu aparecem aqui em pré-visualização. Escolhe a que queres e envia para imprimir.</small>';
+  prev.querySelectorAll("canvas[data-preview]").forEach(function(c){
+    var pc=state.pieces.filter(function(x){return x.id===c.getAttribute("data-preview");})[0];
+    if(pc)drawPoem(c.getContext("2d"),620,877,0.48,pc.lines);
+  });
+  function pieceById(id){return state.pieces.filter(function(x){return x.id===id;})[0];}
+  prev.querySelectorAll("[data-print]").forEach(function(b){b.onclick=function(){
+    var pc=pieceById(b.getAttribute("data-print"));
+    download(2480,3508,1.9,"dadamachine-peca"+(state.pieces.indexOf(pc)+1)+"-A4-300dpi.png",pc.lines);};});
+  prev.querySelectorAll("[data-square]").forEach(function(b){b.onclick=function(){
+    var pc=pieceById(b.getAttribute("data-square"));
+    download(1600,1600,1.25,"dadamachine-peca"+(state.pieces.indexOf(pc)+1)+"-quadrado.png",pc.lines);};});
+  prev.querySelectorAll("[data-open]").forEach(function(b){b.onclick=function(){openPiece(b.getAttribute("data-open"));};});
+  prev.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){
     if(confirm("Apagar esta peça guardada?")){
-      state.pieces=state.pieces.filter(function(x){return x.id!==sel.id;});selectedPieceId=null;render();
-    }};
+      state.pieces=state.pieces.filter(function(x){return x.id!==b.getAttribute("data-del");});
+      selectedPieceId=null;render();}};});
+  /* Selecting a thumbnail scrolls to that piece in the preview. */
+  box.querySelectorAll("[data-sel]").forEach(function(b){
+    b.onclick=function(){selectedPieceId=b.getAttribute("data-sel");renderPieces();
+      var el=document.getElementById("preview-"+selectedPieceId);
+      if(el)el.scrollIntoView({behavior:"smooth",block:"start"});};
+  });
 }
 function msg(t){document.getElementById("msg").textContent=t;}
 
@@ -382,9 +429,28 @@ document.getElementById("cutMode").onclick=function(){
   this.textContent=cutting?"Toca na linha a cortar…":"Cortar uma linha";
   msg(cutting?"Agora toca na linha que queres cortar.":"Corte cancelado.");
 };
+function keepCurrentAsPiece(){
+  var d=new Date();
+  state.pieces.push({id:uid(),date:d.toLocaleDateString("pt-PT")+" "+d.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}),
+    lines:JSON.parse(JSON.stringify(state.lines))});
+  selectedPieceId=state.pieces[state.pieces.length-1].id;
+}
+document.getElementById("newPoemBtn").onclick=function(){
+  if(state.lines.length&&!state.isTest){
+    if(confirm("Começar um poema novo?\n\nGuardar primeiro o poema actual como peça (aparece nas Impressões)?")){
+      keepCurrentAsPiece();
+    }else if(!confirm("Começar mesmo um poema novo sem guardar o actual? As linhas da parede perdem-se (as peças guardadas ficam).")){
+      return;
+    }
+  }
+  state.lines=[];state.isTest=false;render();
+  msg("Poema novo, parede vazia. Escreve a primeira frase.");
+  document.getElementById("phrase").focus();
+  window.scrollTo({top:0,behavior:"smooth"});
+};
 document.getElementById("fresh").onclick=function(){
-  if(!confirm("Folha nova? O poema actual sai da parede (as peças guardadas ficam)."))return;
-  state.lines=seedLines();render();msg("Folha nova, com a receita de Tzara outra vez.");
+  if(!confirm("Carregar o poema de teste de Tzara? O poema actual sai da parede (as peças guardadas ficam)."))return;
+  state.lines=seedLines();state.isTest=true;render();msg("Poema de teste outra vez, com a receita de Tzara.");
 };
 
 /* Pieces */
@@ -443,16 +509,24 @@ function drawPoem(ctx,W,H,scale,lines){
     for(var wi=0;wi<words.length;wi++){
       var w=words[wi],h=hash(line.id+":"+wi+":"+w);
       var size=(34+(h%30))*scale;
-      ctx.font=(h%3===0?"bold ":"")+size+"px "+pick(FONTS,h);
-      var wd=ctx.measureText(w).width+24*scale;
+      var fam=pick(FONTS,h),bold=h%3===0?"bold ":"";
+      ctx.font=bold+size+"px "+fam;
+      var chars=Array.from(w),segs=chars.map(function(ch,ci){
+        var big=isBigLetter(line.id,wi,w,ci);
+        var fs=big?size*1.85:size;
+        ctx.font=bold+fs+"px "+fam;
+        return{ch:ch,fs:fs,w:ctx.measureText(ch).width};
+      });
+      var wd=segs.reduce(function(a,g){return a+g.w;},0)+24*scale;
       if(x+wd>W-64*scale){x=64*scale;y+=84*scale;if(y>maxY)break;}
       ctx.save();ctx.translate(x+wd/2,y);ctx.rotate(((h%41)/10-2)*Math.PI/180);
       ctx.fillStyle=h%100<26&&h%100>=18?"#141210":"#fffdf2";
-      ctx.fillRect(-wd/2,-size,wd,size+18*scale);
+      var bh=Math.max.apply(null,segs.map(function(g){return g.fs;}));ctx.fillRect(-wd/2,-bh,wd,bh+18*scale);
       ctx.strokeStyle="rgba(20,18,16,.35)";ctx.lineWidth=1.5*scale;
-      ctx.strokeRect(-wd/2,-size,wd,size+18*scale);
+      ctx.strokeRect(-wd/2,-bh,wd,bh+18*scale);
       ctx.fillStyle=h%100<18?"#c8102e":(h%100<26?"#f3edda":"#141210");
-      ctx.fillText(w,-wd/2+12*scale,0);
+      var cx=-wd/2+12*scale;
+      segs.forEach(function(g){ctx.font=bold+g.fs+"px "+fam;ctx.fillText(g.ch,cx,0);cx+=g.w;});
       ctx.restore();
       x+=wd+10*scale;
     }
