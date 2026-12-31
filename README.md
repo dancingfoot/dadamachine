@@ -60,3 +60,13 @@ Concept document: *DaDaMaChiNe*, 2013. This web version: 2026.
 - [ ] Shared poem between devices (server / QR code to write by phone)
 - [ ] Sound: read the poem aloud, sound-poem style
 - [ ] Print straight to a receipt/thermal printer in the booth
+
+## Shared poem (database)
+
+The GitHub Pages version now talks to a free Supabase database
+(project `dadamachine`, West EU), so every visitor reads and writes the
+same shared poem and the same kept pieces — like the Muse Space version.
+The publishable key in `index.html` is designed to be public in a web page.
+`localStorage` remains only as an offline cache/fallback. The page polls
+the database every few seconds, so the second screen (`?screen=2`) updates
+live as people write.

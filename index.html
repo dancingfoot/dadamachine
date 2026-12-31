@@ -245,7 +245,48 @@ function load(){
   }catch(e){}
   return{lines:seedLines(),pieces:[],chance:55,isTest:true};
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}pushRemote();}
+
+/* Shared wall: the poem lives in a free Supabase database, so every visitor
+   writes on the same poem. localStorage is only an offline fallback/cache.
+   The publishable key is designed to be public in a web page. */
+var SB_URL="https://hirgqginvorkozekcwwc.supabase.co";
+var SB_KEY="sb_publishable_znaNJl0rgc9RLFiS5BqAoA_9kEtS9iY";
+var remoteReady=false, pushTimer=null, lastRemoteJSON="";
+function sbHeaders(){return{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"application/json"};}
+function pushRemote(){
+  if(!remoteReady)return;
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(function(){
+    var body=JSON.stringify({state:state,updated_at:new Date().toISOString()});
+    lastRemoteJSON=JSON.stringify(state);
+    fetch(SB_URL+"/rest/v1/dada_state?id=eq.1",{method:"PATCH",headers:sbHeaders(),body:body}).catch(function(){});
+  },400);
+}
+function pullRemote(first){
+  fetch(SB_URL+"/rest/v1/dada_state?id=eq.1&select=state",{headers:sbHeaders()})
+  .then(function(r){return r.json();})
+  .then(function(rows){
+    if(!rows||!rows[0])return;
+    var remote=rows[0].state;
+    remoteReady=true;
+    if(first&&(!remote.lines||!remote.lines.length)&&(!remote.pieces||!remote.pieces.length)){
+      /* brand-new shared wall: seed it with the Tzara test poem */
+      state={lines:seedLines(),pieces:[],chance:55,isTest:true};
+      try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+      render();pushRemote();return;
+    }
+    var remoteJSON=JSON.stringify(remote);
+    if(remoteJSON!==lastRemoteJSON&&remoteJSON!==JSON.stringify(state)){
+      state=remote;lastRemoteJSON=remoteJSON;
+      if(!state.pieces)state.pieces=[];
+      try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+      render();
+    }else{lastRemoteJSON=remoteJSON;}
+  }).catch(function(){});
+}
+pullRemote(true);
+setInterval(function(){pullRemote(false);},4000);
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function hash(s){var h=0;for(var i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))>>>0;}return h;}
 function pick(arr,seed){return arr[seed%arr.length];}
